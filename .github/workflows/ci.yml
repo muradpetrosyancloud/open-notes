@@ -1,0 +1,38 @@
+name: Open Notes CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    env:
+      POSTGRES_PASSWORD: ci-test-password
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Build and start containers
+        run: docker compose up -d --build
+
+      - name: Test application health
+        run: |
+          curl --fail --retry 15 --retry-all-errors \
+            --retry-delay 2 http://localhost:8080/api/health
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs
+
+      - name: Cleanup
+        if: always()
+        run: docker compose down -v
