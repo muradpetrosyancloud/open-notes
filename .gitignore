@@ -7,3 +7,5 @@ node_modules/
 *.tfvars.json
 *.tfplan
 crash.log
+certbot/
+acme/
