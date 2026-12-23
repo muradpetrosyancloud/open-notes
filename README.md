@@ -45,7 +45,7 @@ The `infra/` directory contains Terraform configuration. Supply your own project
 
 ## Monitoring
 
-The application exposes `/api/health`; CI and CD use this endpoint for smoke checks. Continuous external uptime monitoring is a separate operational check.
+The application exposes `/api/health`; CI and CD use this endpoint for smoke checks. A separate GitHub Actions uptime workflow checks the public HTTPS health endpoint hourly and supports manual runs. Failures appear in Actions; notification delivery depends on GitHub notification settings. Scheduled runs can be delayed and are not a substitute for dedicated production monitoring.
 
 ## Limitations
 
