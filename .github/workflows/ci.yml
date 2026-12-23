@@ -1,4 +1,4 @@
-name: Open Notes CI
+name: Open Notes CI/CD
 
 on:
   push:
@@ -36,3 +36,49 @@ jobs:
       - name: Cleanup
         if: always()
         run: docker compose down -v
+
+  deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      id-token: write
+
+    concurrency:
+      group: open-notes-production
+      cancel-in-progress: false
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Authenticate to GCP
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/945628513982/locations/global/workloadIdentityPools/open-notes-pool/providers/github
+          service_account: open-notes-deployer@devops-512809.iam.gserviceaccount.com
+
+      - name: Setup Google Cloud CLI
+        uses: google-github-actions/setup-gcloud@v3
+
+      - name: Deploy to VM
+        run: |
+          gcloud compute ssh murad@open-notes-vm \
+            --project=devops-512809 \
+            --zone=us-central1-a \
+            --tunnel-through-iap \
+            --ssh-key-expire-after=15m \
+            --quiet \
+            --command="cd /home/murad/open-notes && \
+            git fetch origin main && \
+            git merge --ff-only ${GITHUB_SHA} && \
+            test \$(git rev-parse HEAD) = ${GITHUB_SHA} && \
+            sudo docker compose up -d --build && \
+            sudo docker compose restart nginx"
+
+      - name: Verify production
+        run: |
+          curl --fail --retry 10 --retry-all-errors \
+            --retry-delay 3 https://34.70.109.85/api/health
