@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Open Notes</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: #f4f3ef;
+            color: #252525;
+            font-family: Arial, sans-serif;
+        }
+
+        main {
+            max-width: 720px;
+            margin: 60px auto;
+            padding: 20px;
+        }
+
+        h1 {
+            font-size: 42px;
+            margin-bottom: 8px;
+            letter-spacing: -2px;
+        }
+
+        .subtitle {
+            color: #777;
+            margin-bottom: 32px;
+        }
+
+        form {
+            background: white;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 12px;
+            margin-bottom: 30px;
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 110px;
+            resize: vertical;
+            padding: 12px;
+            font: inherit;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+        }
+
+        button {
+            background: #252525;
+            color: white;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-top: 12px;
+        }
+
+        button:hover {
+            opacity: 0.8;
+        }
+
+        .note {
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 12px;
+        }
+
+        .note p {
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+
+        .date {
+            color: #888;
+            font-size: 12px;
+        }
+
+        .delete {
+            background: #fce8e8;
+            color: #b42318;
+            padding: 8px 12px;
+        }
+
+        #status {
+            color: #b42318;
+        }
+    </style>
+</head>
+
+<body>
+    <main>
+        <h1>Open Notes.</h1>
+        <p class="subtitle">
+            Leave a thought. Read what others have shared.
+        </p>
+
+        <form id="note-form">
+            <textarea
+                id="content"
+                placeholder="What's on your mind?"
+                maxlength="500"
+                required
+            ></textarea>
+
+            <button type="submit">Post anonymously</button>
+            <p id="status" role="status"></p>
+        </form>
+
+        <h2>Community notes</h2>
+        <section id="notes">Loading...</section>
+    </main>
+
+    <script>
+        const notes = document.getElementById("notes");
+        const form = document.getElementById("note-form");
+        const content = document.getElementById("content");
+        const status = document.getElementById("status");
+
+        async function request(url, options) {
+            const response = await fetch(url, options);
+
+            if (!response.ok) {
+                throw new Error("Something went wrong");
+            }
+
+            return response.json();
+        }
+
+        async function loadNotes() {
+            const data = await request("/api/notes");
+
+            notes.replaceChildren();
+
+            if (data.length === 0) {
+                notes.textContent = "No notes yet.";
+            }
+
+            data.forEach(note => {
+                const card = document.createElement("article");
+                card.className = "note";
+
+                const text = document.createElement("p");
+                text.textContent = note.content;
+
+                const date = document.createElement("div");
+                date.className = "date";
+                date.textContent =
+                    new Date(note.created_at).toLocaleString();
+
+                card.append(text, date);
+
+                if (note.mine) {
+                    const button = document.createElement("button");
+
+                    button.textContent = "Delete my note";
+                    button.className = "delete";
+
+                    button.onclick = async () => {
+                        try {
+                            await request(`/api/notes/${note.id}`, {
+                                method: "DELETE"
+                            });
+
+                            await loadNotes();
+                        } catch (error) {
+                            status.textContent = error.message;
+                        }
+                    };
+
+                    card.appendChild(button);
+                }
+
+                notes.appendChild(card);
+            });
+        }
+
+        form.addEventListener("submit", async event => {
+            event.preventDefault();
+            status.textContent = "";
+
+            try {
+                await request("/api/notes", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        content: content.value
+                    })
+                });
+
+                content.value = "";
+                await loadNotes();
+
+            } catch (error) {
+                status.textContent = error.message;
+            }
+        });
+
+        loadNotes().catch(error => {
+            status.textContent = error.message;
+            notes.textContent = "Unable to load notes.";
+        });
+    </script>
+</body>
+</html>
